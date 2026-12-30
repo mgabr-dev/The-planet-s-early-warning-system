@@ -25,7 +25,7 @@ Satellite active-fire records from NASA's **MODIS** (*Moderate Resolution Imagin
 2. **Pre-VIIRS Historical Gap (`2005`, `2010`, `2012`)**: VIIRS S-NPP launched in late 2011 (`2012` full operational record), and NOAA-20 (JPSS-1) launched in late 2017. Consequently, historical benchmark years (`2005` and `2010` in North America) lack VIIRS observations entirely (`raw_viirs = 0`), while `2012` lacks secondary JPSS constellation coverage.
 3. **Diurnal-to-Nocturnal Radiative Shift**: Nighttime overpasses (`daynight = 'N'`) exhibit markedly different thermal background contrast and sensor saturation profiles across MODIS and VIIRS channels.
 
-**Eagles of Horus** resolves these physical discrepancies by harmonizing MODIS and VIIRS onto a unified $0.5^\circ \times 0.5^\circ$ monthly spatial-temporal mesh using **Distribution-Free Quantile Gradient Boosting (`LightGBM` at $\alpha \in \{0.10, 0.50, 0.90\}$)**, **Climatology-Normalized `IsolationForest` Anomaly Detection**, and **`shap.TreeExplainer` Explainable AI (XAI)**—delivered through a synchronized **Photorealistic 3D Orbital Globe + 2D Split-Screen WebGIS Command Deck**.
+**Eagles of Horus** resolves these physical discrepancies by harmonizing MODIS and VIIRS onto a unified $0.5^\circ \times 0.5^\circ$ monthly spatial-temporal mesh using **Distribution-Free Quantile Gradient Boosting (`LightGBM` at $`\alpha \in \{0.10, 0.50, 0.90\}`$)**, **Climatology-Normalized `IsolationForest` Anomaly Detection**, and **`shap.TreeExplainer` Explainable AI (XAI)**—delivered through a synchronized **Photorealistic 3D Orbital Globe + 2D Split-Screen WebGIS Command Deck**.
 
 ---
 
@@ -64,35 +64,35 @@ flowchart TD
 
 Each quality-gated satellite detection $i$ at coordinates $(\text{lat}_i, \text{lon}_i)$ and timestamp $t_i \in (\text{year } y, \text{month } m)$ is snapped to a deterministic $0.5^\circ \times 0.5^\circ$ planetary cell:
 
-$$
+```math
 \text{lat\_bin}_i = 0.5 \cdot \lfloor 2 \cdot \text{lat}_i \rfloor, \qquad \text{lon\_bin}_i = 0.5 \cdot \lfloor 2 \cdot \text{lon}_i \rfloor
-$$
+```
 
-To preserve seasonal phase continuity across the December–January boundary, month $m \in \{1, \dots, 12\}$ is encoded on the unit circle:
+To preserve seasonal phase continuity across the December–January boundary, month $`m \in \{1, \dots, 12\}`$ is encoded on the unit circle:
 
-$$
+```math
 \text{sin\_month} = \sin\!\left(\frac{2\pi m}{12}\right), \qquad \text{cos\_month} = \cos\!\left(\frac{2\pi m}{12}\right)
-$$
+```
 
-For each cell-month tuple $c = (\text{country}, y, m, \text{lat\_bin}, \text{lon\_bin})$, we extract the 9-dimensional physical feature vector $\mathbf{x}_c \in \mathbb{R}^9$:
+For each cell-month tuple $`c = (\text{country}, y, m, \text{lat\_bin}, \text{lon\_bin})`$, we extract the 9-dimensional physical feature vector $\mathbf{x}_c \in \mathbb{R}^9$:
 
-$$
+```math
 \mathbf{x}_c = \Big[ \text{raw\_modis},\; \text{modis\_frp\_sum},\; \text{modis\_frp\_p90},\; \text{modis\_night\_fire\_ratio},\; \text{modis\_brightness\_mean},\; \text{lat\_bin},\; \text{lon\_bin},\; \text{sin\_month},\; \text{cos\_month} \Big]^\top
-$$
+```
 
-### 3.2 `LightGBM` Quantile Harmonization ($\alpha \in \{0.10, 0.50, 0.90\}$)
+### 3.2 `LightGBM` Quantile Harmonization ($`\alpha \in \{0.10, 0.50, 0.90\}`$)
 
-Rather than fitting an ordinary least-squares multiplier that collapses under heteroscedastic megafire tails, we train three gradient-boosted decision tree ensembles $\hat{f}_\alpha(\mathbf{x}_c)$ for $\alpha \in \{0.10, 0.50, 0.90\}$ by minimizing the asymmetric **Pinball (Check) Loss** against the $375\text{ m}$ VIIRS ground-truth count $y_c = \text{raw\_viirs}_c$:
+Rather than fitting an ordinary least-squares multiplier that collapses under heteroscedastic megafire tails, we train three gradient-boosted decision tree ensembles $\hat{f}_\alpha(\mathbf{x}_c)$ for $`\alpha \in \{0.10, 0.50, 0.90\}`$ by minimizing the asymmetric **Pinball (Check) Loss** against the $375\text{ m}$ VIIRS ground-truth count $`y_c = \text{raw\_viirs}_c`$:
 
-$$
+```math
 \mathcal{L}_\alpha(y_c, \hat{f}_\alpha(\mathbf{x}_c)) = \max\!\Big( \alpha \big(y_c - \hat{f}_\alpha(\mathbf{x}_c)\big),\; (\alpha - 1)\big(y_c - \hat{f}_\alpha(\mathbf{x}_c)\big) \Big)
-$$
+```
 
 This yields both the **median harmonized fire activity** $\hat{y}_{c,0.50}$ (`harmonized`) and a calibrated **80% Predictive Confidence Interval**:
 
-$$
+```math
 \text{CI}_{80\%}(c) = \big[\,\hat{y}_{c,0.10}\; (\text{harmonized\_low}),\;\; \hat{y}_{c,0.90}\; (\text{harmonized\_high})\,\big]
-$$
+```
 
 Enforced monotonicity guarantees $\hat{y}_{c,0.10} \le \hat{y}_{c,0.50} \le \hat{y}_{c,0.90}$ across all $293,719$ grid cells, seamlessly reconstructing pre-VIIRS benchmark years (`2005`, `2010`, and `2012`) onto the modern $375\text{ m}$ VIIRS scale.
 
@@ -100,19 +100,19 @@ Enforced monotonicity guarantees $\hat{y}_{c,0.10} \le \hat{y}_{c,0.50} \le \hat
 
 To prevent naturally high-activity savanna or tropical basins from dominating anomaly flags over temperate Mediterranean forests, cell-month telemetry is first standardized against each region's own monthly climatological mean $\mu_{\text{country},m}$ and standard deviation $\sigma_{\text{country},m}$:
 
-$$
+```math
 z_{\text{harm}}(c) = \frac{\hat{y}_{c,0.50} - \mu_{\text{harm}}(\text{country}, m)}{\sigma_{\text{harm}}(\text{country}, m) + \epsilon}, \qquad \Delta_{\text{night}}(c) = \text{night\_fire\_ratio}_c - \mu_{\text{night}}(\text{country}, m)
-$$
+```
 
-An `IsolationForest` ensemble ($\text{n\_estimators}=200$, $\text{contamination}=0.06$) is fit on the 4-dimensional anomaly vector $\mathbf{z}_c = [z_{\text{harm}},\, z_{\text{frp\_sum}},\, z_{\text{frp\_p90}},\, \Delta_{\text{night}}]^\top$, mapping average path lengths $E(h(\mathbf{z}_c))$ into a normalized `[0, 1]` **Anomaly Severity Score** (`anomaly_severity`).
+An `IsolationForest` ensemble ($`\text{n\_estimators}=200`$, $\text{contamination}=0.06$) is fit on the 4-dimensional anomaly vector $`\mathbf{z}_c = [z_{\text{harm}},\, z_{\text{frp\_sum}},\, z_{\text{frp\_p90}},\, \Delta_{\text{night}}]^\top`$, mapping average path lengths $E(h(\mathbf{z}_c))$ into a normalized `[0, 1]` **Anomaly Severity Score** (`anomaly_severity`).
 
 ### 3.4 Exact `TreeSHAP` Physical Attribution (`shap.TreeExplainer`)
 
 For every country and seasonal cycle, we compute exact tree-based Shapley additive explanations $\phi_j(\mathbf{x}_c)$ on the median harmonizer $\hat{f}_{0.50}$:
 
-$$
+```math
 \hat{f}_{0.50}(\mathbf{x}_c) = \mathbb{E}[\hat{f}_{0.50}(\mathbf{X})] + \sum_{j=1}^{9} \phi_j(\mathbf{x}_c), \qquad \text{Attribution}_j(\%) = 100 \cdot \frac{\mathbb{E}_c\big[|\phi_j(\mathbf{x}_c)|\big]}{\sum_{k=1}^{9} \mathbb{E}_c\big[|\phi_k(\mathbf{x}_c)|\big]}
-$$
+```
 
 Across all 5 global basins, `TreeSHAP` reveals that after primary MODIS hotspot density (`68.91%–73.05%`), **Nocturnal Fire Ratio (`modis_night_fire_ratio`, `4.83%–10.63%`)** and **Radiative Power (`modis_frp_sum`, `3.94%–6.69%`)** are the dominant physical drivers of cross-sensor scaling.
 
@@ -120,9 +120,9 @@ Across all 5 global basins, `TreeSHAP` reveals that after primary MODIS hotspot 
 
 Following Wooster et al. (*Journal of Geophysical Research*, 2005) and Andreae & Merlet (*Global Biogeochemical Cycles*, 2001), integrated Fire Radiative Power ($\text{FRP}$, in $\text{MW} = \text{MJ/s}$) over effective satellite overpass windows ($\Delta t_{\text{eff}} = 1{,}200\text{ s}$) is converted into dry biomass combusted ($M_{\text{biomass}}$) and $\text{CO}_2$ equivalent emissions ($M_{\text{CO}_2}$):
 
-$$
+```math
 \text{FRE}_{\text{MJ}} = \sum \text{FRP}_{\text{MW}} \cdot \Delta t_{\text{eff}}, \qquad M_{\text{biomass (kg)}} = 0.368\text{ kg/MJ} \times \text{FRE}_{\text{MJ}}, \qquad M_{\text{CO}_2\text{ (kg)}} = 1.569 \times M_{\text{biomass (kg)}}
-$$
+```
 
 ---
 
