@@ -1,10 +1,19 @@
-# EAGLES OF HORUS — Cross-Sensor MODIS & VIIRS Wildfire Intelligence, Quantile Harmonization & Explainable AI WebGIS
+# EAGLES OF HORUS — Cross-Sensor MODIS & VIIRS Wildfire Intelligence & Quantile Harmonization WebGIS
 
 > **NASA Space Apps Challenge Technical Memorandum**  
 > **Challenge**: *Harmonization of MODIS and VIIRS Hot Spots*  
 > **Target Global Fire Basins**: United States (`USA`), Canada (`Canada`), Brazil (`Brazil`), Greece (`Greece`), and Australia (`Australia`)  
 > **Processed Archive**: `44` NASA FIRMS CSV archives · `18,867,649` raw satellite detections · `17,196,640` quality-gated vegetation fire detections (`91.14%` retention) · `293,719` spatiotemporal $0.5^\circ \times 0.5^\circ$ grid-month cells  
-> **Cross-Sensor Validation**: 5-Fold `TimeSeriesSplit` Out-of-Fold $R^2 = 0.8833$ · Median Pinball Loss $\mathcal{L}_{0.50} = 12.1424$
+> **Cross-Sensor Validation**: 5-Fold `TimeSeriesSplit` Out-of-Fold $R^2 = 0.8833$ · Median Pinball Loss $\mathcal{L}_{0.50} = 12.1424$  
+> **Live Demo**: [https://eagles-of-horus-webgis.vercel.app](https://eagles-of-horus-webgis.vercel.app)
+
+---
+
+## Project Context, Contributions & Limitations
+
+* **Hackathon Scope**: Built in 48 hours by a 3-member team (*Eagles of Horus*) at the NASA Space Apps Challenge (Zewail City, November 2026).
+* **Team Roles (Mohamed Gabr — Team Leader)**: Acquired the 44 NASA FIRMS archives (`18,867,649` raw detections), built and executed the Python data-cleaning and quality-gating pipeline (`17,196,640` retained records), and ran the model training pipeline. Teammates contributed to the WebGIS frontend interface, system integration, and presentation.
+* **Interpretability & Validation Scope**: `TreeSHAP` provides aggregate feature attributions at the regional level rather than causal or per-event guarantees of how the model generalizes to unseen fire regimes. Likewise, 5-fold `TimeSeriesSplit` evaluates pooled multi-country grid-months rather than strict out-of-region holdouts.
 
 ---
 
@@ -161,7 +170,10 @@ Strict audit across our `44` NASA FIRMS CSV archives (`18,867,649` raw rows $\ri
 # 1. Install Python dependencies
 pip install -r requirements.txt
 
-# 2. Run LightGBM Quantile Harmonizer, IsolationForest & TreeSHAP pipeline
+# 2. Run NASA FIRMS data cleaning & 0.5° grid aggregation (requires raw FIRMS CSVs)
+python -m src.clean_pipeline
+
+# 3. Run LightGBM Quantile Harmonizer, IsolationForest & TreeSHAP pipeline
 python -m src.train_models
 ```
 
@@ -182,4 +194,4 @@ For interactive frontend development with hot module replacement:
 cd frontend
 npm run dev
 ```
-###https://eagles-of-horus-webgis.vercel.app
+
